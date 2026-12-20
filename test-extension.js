@@ -152,14 +152,15 @@ const checkYearList = async (page, setViews, pageErrors) => {
         .map((item) => item.textContent.trim())
     )
   const clickItem = (selector) =>
-    page.evaluate(
-      (target) =>
-        [...document.querySelectorAll('.js-profile-timeline-year-list')]
-          .find((element) => element.getBoundingClientRect().width)
-          .querySelector(target)
-          .click(),
-      selector
-    )
+    page.evaluate((target) => {
+      const link = [
+        ...document.querySelectorAll('.js-profile-timeline-year-list')
+      ]
+        .find((element) => element.getBoundingClientRect().width)
+        .querySelector(target)
+      link.click()
+      return link.href
+    }, selector)
 
   let shown = await highlighted()
   if (shown.join() !== 'Past year') {
@@ -167,9 +168,14 @@ const checkYearList = async (page, setViews, pageErrors) => {
   }
 
   // GitHub's own year switching must keep working beside Past year.
-  await clickItem('.js-year-link:not(.selected)')
+  const yearUrl = await clickItem('.js-year-link:not(.selected)')
   await waitForHeading(page, 'in \\d{4}')
-  await pause(1500)
+  // GitHub updates the heading before loading activity and updating the URL.
+  await page.waitForFunction(
+    (url) => location.href === url,
+    { timeout: 20_000 },
+    yearUrl
+  )
   shown = await highlighted()
   if (shown.length !== 1 || shown[0] === 'Past year') {
     throw new Error(`A chosen year should be highlighted alone: ${shown}`)
