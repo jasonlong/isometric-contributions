@@ -217,7 +217,7 @@ it('previews stats on hover and focus without changing the flattened view', asyn
   expect(marked()).toEqual([cells[3]])
   metric('best').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
   expect(marked()).toHaveLength(0)
-  await vi.waitFor(() => expect(flat.getAttribute('aria-pressed')).toBe('true'))
+  expect(flat.checked).toBe(true)
 })
 
 it('skips historical requests when the first visible day is inactive', async () => {

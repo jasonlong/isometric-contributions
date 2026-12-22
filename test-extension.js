@@ -21,7 +21,12 @@ filterTtyWarning(process.stderr)
 filterTtyWarning(process.stdout)
 
 const canvas = '#isometric-contributions'
-const snapshot = (page) => page.$eval(canvas, (el) => el.toDataURL())
+const snapshot = (page) =>
+  page.$eval(canvas, async (el) => {
+    // Native checkboxes change before the chart redraws.
+    await new Promise(requestAnimationFrame)
+    return el.toDataURL()
+  })
 
 async function checkPermissions(dir) {
   const manifest = JSON.parse(
@@ -113,7 +118,9 @@ async function checkLinkedDays(page) {
 }
 
 async function checkControls(page) {
-  console.log('Checking Flatten, drag rotation, Reset and the drag hint…')
+  console.log(
+    'Checking Log scale, Flatten, drag rotation, Reset and the drag hint…'
+  )
   await page.$eval(canvas, (el) =>
     el.scrollIntoView({ block: 'center', behavior: 'instant' })
   )
@@ -122,11 +129,16 @@ async function checkControls(page) {
   await page.waitForSelector('.ic-readout time', { hidden: true })
   assert.ok(await page.$('.ic-reset:disabled'), 'Reset should start disabled')
   const original = await snapshot(page)
-  await page.click('.ic-flat')
-  await page.waitForSelector('.ic-flat[aria-pressed="true"]')
-  assert.ok(await page.$('.ic-reset:enabled'), 'Flatten should enable Reset')
+  await page.click('.ic-log')
+  await page.waitForSelector('.ic-log:checked')
+  assert.ok(await page.$('.ic-reset:enabled'), 'Log scale should enable Reset')
+  const log = await snapshot(page)
+  assert.ok(log !== original, 'Log scale did not change the rendered graph')
+  await page.focus('.ic-flat')
+  await page.keyboard.press('Space')
+  await page.waitForSelector('.ic-flat:checked')
   const flat = await snapshot(page)
-  assert.ok(flat !== original, 'Flatten did not change the rendered graph')
+  assert.ok(flat !== log, 'Flatten did not change the rendered graph')
   // Exercise the real animated return after taking deterministic snapshots.
   await page.emulateMediaFeatures([
     { name: 'prefers-reduced-motion', value: 'no-preference' }
@@ -147,7 +159,8 @@ async function checkControls(page) {
   await page.click('.ic-reset')
   await page.waitForSelector('.ic-drag-hint', { visible: true })
   assert.ok(await page.$('.ic-reset:disabled'))
-  assert.ok(await page.$('.ic-flat[aria-pressed="false"]'))
+  assert.ok(await page.$('.ic-flat:not(:checked)'))
+  assert.ok(await page.$('.ic-log:not(:checked)'))
   assert.ok(
     (await snapshot(page)) === original,
     'Reset did not restore the original graph'

@@ -6,11 +6,12 @@ import { createChart } from './renderer.js'
 vi.mock('./renderer.js', () => ({ createChart: vi.fn() }))
 
 afterEach(() => {
+  document.body.replaceChildren()
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
-function setup(reduced = false) {
+function setup(reduced = false, counts = [1, 2]) {
   vi.useFakeTimers()
   vi.stubGlobal('matchMedia', () => ({
     matches: reduced,
@@ -37,16 +38,17 @@ function setup(reduced = false) {
     }
   })
   const wrapper = document.createElement('div')
+  document.body.append(wrapper)
   const calendar = document.createElement('div')
-  const days = [1, 2].map((n) => ({
-    date: new Date(Date.UTC(2025, 0, n)),
+  const days = counts.map((count, i) => ({
+    date: new Date(Date.UTC(2025, 0, i + 1)),
     week: 0,
-    count: n
+    count
   }))
   const metric = document.createElement('div')
   metric.dataset.icMetric = 'best'
   wrapper.append(metric)
-  const chart = mountChart(wrapper, calendar, days, 2)
+  const chart = mountChart(wrapper, calendar, days, Math.max(...counts))
   chart.setMetric('best', (d) => d.count === 2)
   const canvas = wrapper.querySelector('canvas')
   Object.defineProperty(canvas, 'clientWidth', { value: 300 })
@@ -58,6 +60,8 @@ function setup(reduced = false) {
     metric,
     hint: wrapper.querySelector('.ic-drag-hint'),
     disconnect,
+    log: wrapper.querySelector('.ic-log'),
+    bars: createChart.mock.lastCall[1],
     flat: wrapper.querySelector('.ic-flat'),
     reset: wrapper.querySelector('.ic-reset'),
     view: () => lastView,
@@ -178,22 +182,62 @@ it('keeps a touch readout until a second tap, outside press, or drag', () => {
   chart.destroy()
 })
 
-it('offers only Flatten and Reset, and Reset clears the pressed state', () => {
-  const { chart, flat, reset, after } = setup()
-  expect([...flat.parentElement.querySelectorAll('button')]).toEqual([
-    flat,
-    reset
-  ])
-  flat.click()
+it('makes small days visible beside a spike without changing the floor, peak or readout', () => {
+  const { chart, log, bars, reset, after, canvas } = setup(
+    true,
+    [0, 1, 10, 10000]
+  )
   after(20)
-  expect(flat.classList.contains('selected')).toBe(true)
-  expect(flat.getAttribute('aria-pressed')).toBe('true')
+  const heights = () => bars.map((bar) => bar.height)
+  expect(heights()).toEqual([3, 3, 3, 103])
+  log.closest('label').click()
+  expect(reset.disabled).toBe(false)
+  canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home' }))
+  canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }))
+  after(20)
+  expect(heights().map(Math.round)).toEqual([3, 11, 29, 103])
+  expect(document.querySelector('.ic-readout strong').textContent).toBe(
+    '1 contribution'
+  )
+  log.click()
+  after(20)
+  expect(heights()).toEqual([3, 3, 3, 103])
+  expect(reset.disabled).toBe(true)
+  chart.destroy()
+})
+
+it('keeps empty calendars at the floor on log scale', () => {
+  const { chart, log, bars, after } = setup(true, [0, 0])
+  log.click()
+  after(20)
+  expect(bars.map((bar) => bar.height)).toEqual([3, 3])
+  chart.destroy()
+})
+
+it('animates Log scale independently of Flatten and clears both on Reset', () => {
+  const { chart, flat, log, bars, reset, visible, after } = setup()
+  visible(1)
+  after(700)
+  log.click()
+  after(80)
+  expect(bars[0].height).toBeGreaterThan(53)
+  expect(bars[0].height).toBeLessThan(66.1)
+  flat.click()
+  expect(after(220)).toBe(0)
+  expect(flat.checked).toBe(true)
+  expect(log.checked).toBe(true)
+  flat.click()
+  expect(after(220)).toBe(1)
+  expect(bars[0].height).toBeCloseTo(66.093)
+  flat.click()
+  after(220)
   expect(reset.disabled).toBe(false)
   reset.click()
-  after(20)
-  expect(flat.classList.contains('selected')).toBe(false)
-  expect(flat.getAttribute('aria-pressed')).toBe('false')
+  expect(flat.checked).toBe(false)
+  expect(log.checked).toBe(false)
   expect(reset.disabled).toBe(true)
+  expect(after(500)).toBe(1)
+  expect(bars[0].height).toBe(53)
   chart.destroy()
 })
 
@@ -228,7 +272,7 @@ it('rises on entry and only replays after fully leaving the viewport', () => {
   const { chart, disconnect, visible, after, flat } = setup()
   visible(0.1)
   expect(after(800)).toBe(0)
-  expect(flat.getAttribute('aria-pressed')).toBe('false')
+  expect(flat.checked).toBe(false)
   visible(0.8)
   const middle = after(320)
   expect(middle).toBeGreaterThan(0)
@@ -332,7 +376,7 @@ it('keeps a manual Flatten selection across scrolls', () => {
   visible(0)
   visible(1)
   expect(after(800)).toBe(0)
-  expect(flat.getAttribute('aria-pressed')).toBe('true')
+  expect(flat.checked).toBe(true)
   chart.destroy()
 })
 

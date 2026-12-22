@@ -20,13 +20,22 @@ function progress(now, { start, duration, smooth }) {
   return smooth ? t * t * (3 - 2 * t) : 1 - (1 - t) ** 3
 }
 
+function transition(from, to) {
+  return { from, to, start: performance.now(), duration: 180 }
+}
+
 const controls = `
   <div class="ic-toolbar">
     <div class="ic-readout" role="status" aria-atomic="true">
       <strong></strong> <span class="color-fg-muted"></span>
     </div>
     <div class="ic-actions d-flex flex-items-center gap-2">
-      <button type="button" class="btn btn-sm ic-flat" aria-pressed="false">Flatten</button>
+      <label class="btn btn-sm ic-toggle" title="Make smaller days easier to see when a few days have very high counts">
+        <input type="checkbox" class="ic-log">Log scale
+      </label>
+      <label class="btn btn-sm ic-toggle">
+        <input type="checkbox" class="ic-flat">Flatten
+      </label>
       <button type="button" class="btn btn-sm ic-reset" disabled>Reset</button>
     </div>
   </div>
@@ -52,6 +61,7 @@ export function mountChart(wrapper, calendar, days, maxCount, summary = '') {
   const context = readout.querySelector('span')
   const date = document.createElement('time')
   const [summaryCount, period = ''] = summary.split(/ (?=in )/, 2)
+  const log = find('.ic-log')
   const flat = find('.ic-flat')
   const reset = find('.ic-reset')
   const view = { ...defaults }
@@ -66,16 +76,22 @@ export function mountChart(wrapper, calendar, days, maxCount, summary = '') {
 
   // Keep the first and last partial weeks aligned with the calendar.
   const columns = new Map()
+  const logMax = Math.log1p(maxCount)
   const bars = days.map((day, index) => {
     if (!columns.has(day.week)) columns.set(day.week, columns.size)
+    const value = day.count ?? 0
+    // Both scales have the same floor and peak, keeping the camera fixed.
+    const linear = 3 + Math.floor((100 * value) / (maxCount || 1))
+    const logarithmic = 3 + 100 * (Math.log1p(value) / (logMax || 1))
     return {
       week: columns.get(day.week),
       // Preserve GitHub's five activity levels in blue on both graphs.
       strength: 0.4 + 0.15 * Number(cells[index]?.dataset.level ?? 4),
       weekday:
         cells[index]?.parentElement?.sectionRowIndex ?? day.date.getUTCDay(),
-      height:
-        3 + (maxCount ? Math.floor((100 * (day.count ?? 0)) / maxCount) : 0),
+      height: linear,
+      linear,
+      logarithmic,
       color: 0
     }
   })
@@ -91,6 +107,8 @@ export function mountChart(wrapper, calendar, days, maxCount, summary = '') {
   let lastDay
   let shift = false
   let heightAnimation
+  let logAnimation
+  let logMix = 0
   let cameraReset
   const controller = new AbortController()
   const { signal } = controller
@@ -131,8 +149,17 @@ export function mountChart(wrapper, calendar, days, maxCount, summary = '') {
       }
     }
   }
+  function setLogMix(mix) {
+    logMix = mix
+    for (const bar of bars)
+      bar.height = bar.linear + (bar.logarithmic - bar.linear) * mix
+  }
   function finishAnimations() {
     glide = null
+    if (logAnimation) {
+      setLogMix(logAnimation.to)
+      logAnimation = null
+    }
     if (cameraReset) {
       view.rotation = defaults.rotation
       view.elevation = defaults.elevation
@@ -177,6 +204,13 @@ export function mountChart(wrapper, calendar, days, maxCount, summary = '') {
       if (t < 1) schedule()
       else heightAnimation = null
     }
+    if (logAnimation) {
+      const { from, to } = logAnimation
+      const t = progress(now, logAnimation)
+      setLogMix(from + (to - from) * t)
+      if (t < 1) schedule()
+      else logAnimation = null
+    }
     if (hint.hidden && !cameraReset && atStartingAngle()) hint.hidden = false
     const selectedDays = metrics.get(metric)
     const display = selectedDays
@@ -185,7 +219,14 @@ export function mountChart(wrapper, calendar, days, maxCount, summary = '') {
     if (chart.render(display, reducedMotion.matches ? null : now)) schedule()
     // The projected bars can move under a stationary mouse during an
     // animation. Pick against the newly rendered geometry once it settles.
-    if (pointer && !drag && !glide && !cameraReset && !heightAnimation)
+    if (
+      pointer &&
+      !drag &&
+      !glide &&
+      !cameraReset &&
+      !heightAnimation &&
+      !logAnimation
+    )
       hover(hit(pointer))
     const day = days[display.hovered]
     if (day !== lastDay) {
@@ -212,15 +253,11 @@ export function mountChart(wrapper, calendar, days, maxCount, summary = '') {
       cell?.classList.add('ic-highlight')
       lastCell = cell
     }
-    const flattened = targetHeight() === 0
-    if (flat.getAttribute('aria-pressed') !== String(flattened)) {
-      flat.classList.toggle('selected', flattened)
-      flat.setAttribute('aria-pressed', flattened)
-    }
   }
   function schedule() {
     // Use animation destinations so the entrance and reset don't enable Reset.
     const atDefault =
+      !log.checked &&
       targetHeight() === defaults.heightScale &&
       (cameraReset != null || atStartingAngle())
     if (reset.disabled !== atDefault) reset.disabled = atDefault
@@ -232,18 +269,12 @@ export function mountChart(wrapper, calendar, days, maxCount, summary = '') {
     schedule()
   }
   function flatten(on) {
+    flat.checked = on
     const to = on ? 0 : 1
     if (reducedMotion.matches) {
       heightAnimation = null
       view.heightScale = to
-    } else {
-      heightAnimation = {
-        from: view.heightScale,
-        to,
-        start: performance.now(),
-        duration: 180
-      }
-    }
+    } else heightAnimation = transition(view.heightScale, to)
     schedule()
   }
   function hit(e) {
@@ -381,14 +412,25 @@ export function mountChart(wrapper, calendar, days, maxCount, summary = '') {
     if (e.key === 'Shift') releaseShift()
   }
   canvas.onblur = releaseShift
-  flat.onclick = () => flatten(targetHeight() > 0)
+  flat.onchange = () => flatten(flat.checked)
+  log.onchange = () => {
+    const to = Number(log.checked)
+    if (reducedMotion.matches) {
+      logAnimation = null
+      setLogMix(to)
+    } else logAnimation = transition(logMix, to)
+    schedule()
+  }
   reset.onclick = () => {
     glide = null
     shift = false
+    flat.checked = false
+    log.checked = false
     // Take the short arc even when the return path crosses zero degrees.
     const rotation = ((view.rotation - defaults.rotation + 540) % 360) - 180
     const elevation = view.elevation - defaults.elevation
     const timing = { start: performance.now(), duration: 450, smooth: true }
+    logAnimation = logMix ? { ...timing, from: logMix, to: 0 } : null
     cameraReset =
       rotation || elevation ? { ...timing, rotation, elevation } : null
     heightAnimation =
