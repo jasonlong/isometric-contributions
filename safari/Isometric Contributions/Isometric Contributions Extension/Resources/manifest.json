@@ -9,16 +9,12 @@
         "iso.css"
       ],
       "js": [
-        "obelisk.min.js",
         "iso.js"
       ],
       "matches": [
         "https://github.com/*"
       ]
     }
-  ],
-  "permissions": [
-    "storage"
   ],
   "host_permissions": [
     "https://github.com/"

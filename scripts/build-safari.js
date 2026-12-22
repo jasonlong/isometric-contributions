@@ -20,13 +20,7 @@ const derivedDataDir = path.join(rootDir, '.deriveddata-safari')
 
 // Maps original source filenames to their roles for reverse-mapping
 // Parcel hashes filenames like iso.js -> iso.55f8e426.js
-const SOURCE_FILES = [
-  'iso.js',
-  'iso.css',
-  'obelisk.min.js',
-  'icon-48.png',
-  'icon-128.png'
-]
+const SOURCE_FILES = ['iso.js', 'iso.css', 'icon-48.png', 'icon-128.png']
 
 function syncResources() {
   console.log('Syncing Parcel output to Safari Resources...')
@@ -108,7 +102,7 @@ function buildXcode(configuration = 'Debug') {
 
 function buildParcel() {
   console.log('Running Parcel build...\n')
-  execSync('npx parcel build src/manifest.json', {
+  execSync('npm run build', {
     cwd: rootDir,
     stdio: 'inherit'
   })

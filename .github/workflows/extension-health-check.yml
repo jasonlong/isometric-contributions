@@ -52,21 +52,21 @@ jobs:
             const issueBody = `
             ## Extension Test Failure
 
-            The automated health check has failed. This usually means GitHub changed their contribution graph markup.
+            The automated Chrome extension health check failed.
 
             **Workflow Run:** ${context.payload.repository.html_url}/actions/runs/${context.runId}
             **Commit:** ${context.sha.substring(0, 7)}
 
             ### Possible Causes
             - GitHub changed their contribution graph markup
-            - Extension selectors need updating
+            - The built manifest requests unexpected permissions
+            - Graph rendering, linked highlights, or controls have regressed
             - Network/timeout issues
 
             ### Next Steps
             1. Check the workflow logs above
             2. Download the error screenshot artifact if available
-            3. Manually test the extension on github.com
-            4. Update extension selectors if needed
+            3. Run \`npm run test:e2e\` locally to reproduce the failure
 
             This issue was automatically created by the Extension Health Check workflow.
             `

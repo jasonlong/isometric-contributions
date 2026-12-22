@@ -4,18 +4,18 @@ Isometric Contributions is a browser extension that renders GitHub contribution 
 
 ## Data Collection
 
-This extension does not collect, store, or transmit any personal data. It does not use analytics, tracking, or any third-party services.
+The extension sends no data to the developer or to third-party services. It uses no analytics or tracking.
 
 ## Data Usage
 
-The extension reads contribution data directly from the GitHub profile page you are viewing in order to render the isometric visualization. This data is processed entirely within your browser and is never sent anywhere.
+The extension reads the contribution calendar on the GitHub profile you're viewing. If a streak may have started before the first visible day, it requests earlier calendars from GitHub using the profile username and date range. It stops at a break in the streak or after checking up to ten calendar years. The extension calculates statistics and draws the graph in your browser.
 
 ## Storage
 
-The extension stores a single user preference (2D/3D view toggle) locally in your browser using the browser's built-in storage API. This data never leaves your device.
+The extension does not save view preferences or access preferences saved by earlier versions.
 
 ## Contact
 
 If you have questions about this privacy policy, you can open an issue at https://github.com/jasonlong/isometric-contributions/issues.
 
-Last updated: April 10, 2026
+Last updated December 22, 2026

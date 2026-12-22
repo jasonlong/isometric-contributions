@@ -40,9 +40,10 @@ export const fetchExtendedStreakData = async (
       earlierDays.push(day)
     }
 
-    combined = [...earlierDays, ...combined]
-    // Older years cannot extend a broken streak.
-    if (earlierDays.some((day) => day.count === 0)) break
+    // Only the unbroken run immediately before the calendar can extend it.
+    const gap = earlierDays.findLastIndex((day) => day.count === 0)
+    combined = [...earlierDays.slice(gap + 1), ...combined]
+    if (gap !== -1) break
   }
 
   return combined

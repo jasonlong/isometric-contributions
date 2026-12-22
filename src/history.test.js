@@ -23,6 +23,17 @@ const response = (html) => ({ ok: true, text: async () => html })
 afterEach(() => vi.unstubAllGlobals())
 
 describe('historical streak fetching', () => {
+  it('ignores older streaks that never reach the visible calendar', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => response(calendar(2024, '2024-12-30')))
+    )
+    const current = [day('2025-01-01'), day('2025-01-02', 0)]
+    const extended = await fetchExtendedStreakData('someone', current)
+    expect(extended).toEqual([day('2024-12-31'), ...current])
+    expect(calculateStreaks(extended).streakLongest).toBe(2)
+  })
+
   it('requests separate years until the boundary streak breaks', async () => {
     const fetchMock = vi.fn(async (url) => {
       const year = Number(new URL(url).searchParams.get('from').slice(0, 4))

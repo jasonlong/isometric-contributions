@@ -108,8 +108,8 @@ describe('sameDay', () => {
   })
 
   it('returns true for same day with different times', () => {
-    const d1 = new Date('2024-01-15T09:30:00')
-    const d2 = new Date('2024-01-15T23:59:59')
+    const d1 = new Date('2024-01-15T00:00:00Z')
+    const d2 = new Date('2024-01-15T23:59:59Z')
     expect(sameDay(d1, d2)).toBe(true)
   })
 
@@ -147,6 +147,10 @@ describe('getContributionCount', () => {
     expect(getContributionCount('100 contributions on December 25th.')).toBe(
       100
     )
+  })
+
+  it('parses counts with thousands separators', () => {
+    expect(getContributionCount('1,234 contributions on May 1st.')).toBe(1234)
   })
 
   it('parses capped contributions as their lower bound', () => {

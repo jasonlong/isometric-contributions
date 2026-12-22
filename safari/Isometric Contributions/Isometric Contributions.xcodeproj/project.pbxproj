@@ -17,7 +17,6 @@
 		966838C12F808F7200F6C07B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 966838C02F808F7200F6C07B /* Assets.xcassets */; };
 		966838C82F808F7200F6C07B /* Isometric Contributions Extension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 966838C72F808F7200F6C07B /* Isometric Contributions Extension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		966838CD2F808F7200F6C07B /* SafariWebExtensionHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 966838CC2F808F7200F6C07B /* SafariWebExtensionHandler.swift */; };
-		966838E22F808F7200F6C07B /* obelisk.min.js in Resources */ = {isa = PBXBuildFile; fileRef = 966838D92F808F7200F6C07B /* obelisk.min.js */; };
 		966838E32F808F7200F6C07B /* icon-48.png in Resources */ = {isa = PBXBuildFile; fileRef = 966838DA2F808F7200F6C07B /* icon-48.png */; };
 		966838E52F808F7200F6C07B /* iso.js in Resources */ = {isa = PBXBuildFile; fileRef = 966838DC2F808F7200F6C07B /* iso.js */; };
 		966838E62F808F7200F6C07B /* iso.css in Resources */ = {isa = PBXBuildFile; fileRef = 966838DD2F808F7200F6C07B /* iso.css */; };
@@ -63,7 +62,6 @@
 		966838C72F808F7200F6C07B /* Isometric Contributions Extension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "Isometric Contributions Extension.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 		966838CC2F808F7200F6C07B /* SafariWebExtensionHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariWebExtensionHandler.swift; sourceTree = "<group>"; };
 		966838CE2F808F7200F6C07B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		966838D92F808F7200F6C07B /* obelisk.min.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = obelisk.min.js; path = Resources/obelisk.min.js; sourceTree = "<group>"; };
 		966838DA2F808F7200F6C07B /* icon-48.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = "icon-48.png"; path = "Resources/icon-48.png"; sourceTree = "<group>"; };
 		966838DC2F808F7200F6C07B /* iso.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = iso.js; path = Resources/iso.js; sourceTree = "<group>"; };
 		966838DD2F808F7200F6C07B /* iso.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; name = iso.css; path = Resources/iso.css; sourceTree = "<group>"; };
@@ -144,7 +142,6 @@
 		966838D82F808F7200F6C07B /* Resources */ = {
 			isa = PBXGroup;
 			children = (
-				966838D92F808F7200F6C07B /* obelisk.min.js */,
 				966838DA2F808F7200F6C07B /* icon-48.png */,
 				966838DC2F808F7200F6C07B /* iso.js */,
 				966838DD2F808F7200F6C07B /* iso.css */,
@@ -259,7 +256,6 @@
 				966838E52F808F7200F6C07B /* iso.js in Resources */,
 				966838E32F808F7200F6C07B /* icon-48.png in Resources */,
 				966838E72F808F7200F6C07B /* manifest.json in Resources */,
-				966838E22F808F7200F6C07B /* obelisk.min.js in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

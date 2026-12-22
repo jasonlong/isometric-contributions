@@ -49,7 +49,10 @@ function transformForFirefox(manifest) {
   // Add Firefox-specific settings
   // eslint-disable-next-line camelcase
   v2.browser_specific_settings = {
-    gecko: { id: FIREFOX_ADDON_ID }
+    gecko: {
+      id: FIREFOX_ADDON_ID,
+      data_collection_permissions: { required: ['none'] }
+    }
   }
 
   return v2
@@ -62,7 +65,7 @@ function writeDistManifest(manifest) {
 
 function runParcelBuild() {
   console.log('Running Parcel build...')
-  execSync('npx parcel build src/manifest.json', {
+  execSync('npm run build', {
     cwd: rootDir,
     stdio: 'inherit'
   })

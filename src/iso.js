@@ -1,16 +1,14 @@
+import { mountChart } from './chart.js'
 import { fetchExtendedStreakData } from './history.js'
 import {
-  applyViewType,
   calculateStreaks,
   datesDayDifference,
   generateContributionsMarkup,
   generateStreaksMarkup,
-  getElementColor,
-  loadSetting,
   parseCalendarGraph,
   precisionRound,
   sameDay,
-  saveSetting
+  setStreakValue
 } from './utils.js'
 
 const dateFormat = new Intl.DateTimeFormat('en-US', {
@@ -26,13 +24,12 @@ const fullDateFormat = new Intl.DateTimeFormat('en-US', {
 })
 const formatStreakDates = (start, end, streakLength) => {
   const formatter = streakLength > 365 ? fullDateFormat : dateFormat
-  return `${formatter.format(start)} → ${formatter.format(end)}`
+  return formatter.formatRange(start, end)
 }
 
 let days
-let weeks
+let chart
 let calendarGraph
-let contributionsBox
 let yearTotal = 0
 let weekTotal = 0
 let averageCount = 0
@@ -52,7 +49,6 @@ let weekDatesTotal = null
 let datesLongest = null
 let datesCurrent = null
 let dateBest = null
-let toggleSetting = 'cubes'
 let chartGeneration = 0
 let historyRequest = null
 
@@ -80,26 +76,24 @@ const resetValues = () => {
   weekStartDay = null
 }
 
-const getStorage = () => {
-  if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-    return chrome.storage.local
-  }
-
-  return localStorage
-}
-
-const getSettings = async () => {
-  toggleSetting = await loadSetting(getStorage(), 'toggleSetting', 'cubes')
-  return 'Settings loaded'
-}
-
-const persistSetting = (key, value) => {
-  saveSetting(getStorage(), key, value)
-}
-
 const getProfileUsername = () => {
   const pathParts = window.location.pathname.split('/').filter(Boolean)
   return pathParts.length >= 1 ? pathParts[0] : null
+}
+
+function linkStreaks(stats) {
+  if (!longestStreakLoading && stats.longestStreakStart)
+    chart.setMetric(
+      'longest',
+      ({ date }) =>
+        date >= stats.longestStreakStart && date <= stats.longestStreakEnd
+    )
+  if (!currentStreakLoading && stats.currentStreakStart)
+    chart.setMetric(
+      'current',
+      ({ date }) =>
+        date >= stats.currentStreakStart && date <= stats.currentStreakEnd
+    )
 }
 
 const extendStreakDataAndUpdate = async () => {
@@ -165,142 +159,28 @@ const extendStreakDataAndUpdate = async () => {
   const currentCountEl = document.getElementById('ic-streak-current-count')
   const currentDatesEl = document.getElementById('ic-streak-current-dates')
 
-  if (longestCountEl)
-    longestCountEl.innerHTML = `${streakLongest} <span class="f4">days</span>`
+  if (longestCountEl) setStreakValue(longestCountEl, streakLongest)
   if (longestDatesEl) longestDatesEl.textContent = datesLongest
-  if (currentCountEl)
-    currentCountEl.innerHTML = `${streakCurrent} <span class="f4">days</span>`
+  if (currentCountEl) setStreakValue(currentCountEl, streakCurrent)
   if (currentDatesEl) currentDatesEl.textContent = datesCurrent
-}
-
-const initUI = () => {
-  const contributionsWrapper = document.createElement('div')
-  contributionsWrapper.className = 'ic-contributions-wrapper position-relative'
-  calendarGraph.before(contributionsWrapper)
-
-  const canvas = document.createElement('canvas')
-  canvas.id = 'isometric-contributions'
-  canvas.width = 1000
-  canvas.height = 600
-  canvas.style.width = '100%'
-  contributionsWrapper.append(canvas)
-
-  // Inject toggle
-  const heading = contributionsBox.querySelector('h2')
-
-  const settingsMenu = contributionsBox.querySelector(
-    'focus-group, details.contrib-settings'
-  )
-
-  const wrapper = document.createElement('div')
-  wrapper.className = 'd-flex flex-items-center gap-2 float-right'
-
-  const buttonGroup = document.createElement('div')
-  buttonGroup.className = 'BtnGroup'
-
-  const squaresButton = document.createElement('button')
-  squaresButton.textContent = '2D'
-  squaresButton.className =
-    'ic-toggle-option squares btn BtnGroup-item btn-sm py-0 px-1'
-  squaresButton.dataset.icOption = 'squares'
-  squaresButton.addEventListener('click', handleViewToggle)
-  if (toggleSetting === 'squares') {
-    squaresButton.classList.add('selected')
-  }
-
-  const cubesButton = document.createElement('button')
-  cubesButton.textContent = '3D'
-  cubesButton.className =
-    'ic-toggle-option cubes btn BtnGroup-item btn-sm py-0 px-1'
-  cubesButton.dataset.icOption = 'cubes'
-  cubesButton.addEventListener('click', handleViewToggle)
-  if (toggleSetting === 'cubes') {
-    cubesButton.classList.add('selected')
-  }
-
-  const bothButton = document.createElement('button')
-  bothButton.textContent = 'Both'
-  bothButton.className =
-    'ic-toggle-option both btn BtnGroup-item btn-sm py-0 px-1'
-  bothButton.dataset.icOption = 'both'
-  bothButton.addEventListener('click', handleViewToggle)
-  if (toggleSetting === 'both') {
-    bothButton.classList.add('selected')
-  }
-
-  buttonGroup.append(squaresButton)
-  buttonGroup.append(cubesButton)
-  buttonGroup.append(bothButton)
-
-  if (settingsMenu) {
-    settingsMenu.before(wrapper)
-    wrapper.append(settingsMenu)
-    wrapper.append(buttonGroup)
-  } else {
-    wrapper.append(buttonGroup)
-    heading.before(wrapper)
-  }
-
-  setContainerViewType(toggleSetting)
-}
-
-const handleViewToggle = (event) => {
-  setContainerViewType(event.target.dataset.icOption)
-
-  for (const toggle of document.querySelectorAll('.ic-toggle-option')) {
-    toggle.classList.remove('selected')
-  }
-
-  event.target.classList.add('selected')
-
-  persistSetting('toggleSetting', event.target.dataset.icOption)
-  toggleSetting = event.target.dataset.icOption
-}
-
-const setContainerViewType = (type) => {
-  applyViewType(contributionsBox, type)
-}
-
-const getSquareColor = (rect) => getElementColor(rect)
-
-const refreshColors = () => {
-  const dayElements = document.querySelectorAll(
-    '.js-calendar-graph-table tbody td.ContributionCalendar-day'
-  )
-  for (const d of days) {
-    const element = [...dayElements].find(
-      (node) => node.dataset.date === d.date.toISOString().split('T')[0]
-    )
-    if (element) {
-      d.color = getSquareColor(element)
-    }
-  }
+  linkStreaks(extendedStats)
 }
 
 const loadStats = () => {
-  const dayElements = document.querySelectorAll(
-    '.js-calendar-graph-table tbody td.ContributionCalendar-day'
+  const dayElements = calendarGraph.querySelectorAll(
+    '.js-calendar-graph-table tbody td.ContributionCalendar-day[data-date]'
   )
-  const tooltipElements = document.querySelectorAll(
-    '.js-calendar-graph tool-tip'
-  )
+  const tooltipElements = calendarGraph.querySelectorAll('tool-tip')
 
-  days = parseCalendarGraph(dayElements, tooltipElements, getSquareColor)
-  weeks = Object.values(
-    days.reduce((acc, day) => {
-      const key = day.week
-      if (!acc[key]) {
-        acc[key] = []
-      }
-      acc[key].push(day)
-      return acc
-    }, {})
-  )
-  const currentWeekDays = weeks.at(-1)
+  days = parseCalendarGraph(dayElements, tooltipElements)
+  // GitHub pads the selected current year with empty future dates.
+  const today = new Date()
+  const todayIndex = days.findIndex((d) => sameDay(d.date, today))
+  if (todayIndex !== -1) days.length = todayIndex + 1
+  const currentWeekDays = days.filter((d) => d.week === days.at(-1).week)
 
   firstDay = days[0].date
-  lastDay =
-    days.find((d) => sameDay(d.date, new Date()))?.date ?? days.at(-1).date
+  lastDay = days.at(-1).date
 
   // Calculate streaks using pure function
   const stats = calculateStreaks(days)
@@ -336,12 +216,11 @@ const loadStats = () => {
 
   // Year total
   countTotal = yearTotal.toLocaleString()
-  const dateLast = dateFormat.format(lastDay)
-  datesTotal = `${dateFormat.format(firstDay)} → ${dateLast}`
+  datesTotal = fullDateFormat.formatRange(firstDay, lastDay)
 
   // Average contributions per day
-  const dayDifference = datesDayDifference(firstDay, lastDay)
-  averageCount = precisionRound(yearTotal / dayDifference, 2)
+  const calendarDays = datesDayDifference(firstDay, lastDay) + 1
+  averageCount = precisionRound(yearTotal / calendarDays, 2)
 
   // Best day
   dateBest = bestDay ? dateFormat.format(bestDay) : 'No activity found'
@@ -359,52 +238,12 @@ const loadStats = () => {
 
   // Week total
   weekCountTotal = weekTotal.toLocaleString()
-  const weekDateFirst = dateFormat.format(weekStartDay)
-  weekDatesTotal = `${weekDateFirst} → ${dateLast}`
+  weekDatesTotal = dateFormat.formatRange(weekStartDay, lastDay)
+  return stats
 }
 
-const renderIsometricChart = () => {
-  const SIZE = 16
-  const MAX_HEIGHT = 100
-  const GH_OFFSET = 14
-  const canvas = document.querySelector('#isometric-contributions')
-  const point = new obelisk.Point(130, 90)
-  const pixelView = new obelisk.PixelView(canvas, point)
-
-  let transform = GH_OFFSET
-
-  for (const w of weeks) {
-    const x = transform / (GH_OFFSET + 1)
-    transform += GH_OFFSET
-    let offsetY = 0 // Hardcode the old y of rect value.
-    for (const d of w) {
-      const y = offsetY / GH_OFFSET
-      offsetY += 13
-      const currentDayCount = d.count
-      let cubeHeight = 3
-
-      if (maxCount > 0) {
-        cubeHeight += Number.parseInt(
-          (MAX_HEIGHT / maxCount) * currentDayCount,
-          10
-        )
-      }
-
-      const dimension = new obelisk.CubeDimension(SIZE, SIZE, cubeHeight)
-      const color = new obelisk.CubeColor().getByHorizontalColor(
-        Number.parseInt(d.color, 16)
-      )
-      const cube = new obelisk.Cube(dimension, color, false)
-      const p3d = new obelisk.Point3D(SIZE * x, SIZE * y, 0)
-      pixelView.renderObject(cube, p3d)
-    }
-  }
-}
-
-const renderStats = () => {
-  const graphHeaderText = document.querySelector('.ic-contributions-wrapper')
-    .parentNode.previousElementSibling.textContent
-  const viewingYear = /in \d{4}/.test(graphHeaderText)
+const renderStats = (wrapper, summary) => {
+  const viewingYear = /in \d{4}/.test(summary)
 
   const contributionsStats = {
     countTotal,
@@ -432,76 +271,85 @@ const renderStats = () => {
     loadingCurrent: currentStreakLoading
   })
 
-  const icStatsBlockTop = document.createElement('div')
-  icStatsBlockTop.innerHTML = topMarkup
-  document.querySelector('.ic-contributions-wrapper').append(icStatsBlockTop)
-
-  const icStatsBlockBottom = document.createElement('div')
-  icStatsBlockBottom.innerHTML = bottomMarkup
-  document.querySelector('.ic-contributions-wrapper').append(icStatsBlockBottom)
+  const stats = document.createElement('div')
+  stats.className = 'ic-stats'
+  stats.append(topMarkup, bottomMarkup)
+  wrapper.append(stats)
 }
 
 const generateIsometricChart = () => {
-  calendarGraph = document.querySelector('.js-calendar-graph')
-  contributionsBox = document.querySelector('.js-yearly-contributions')
-
   resetValues()
-  initUI()
-  loadStats()
-  renderStats()
-  renderIsometricChart()
+  const stats = loadStats()
+  const wrapper = document.createElement('div')
+  wrapper.className = 'ic-contributions-wrapper position-relative'
+  calendarGraph.before(wrapper)
+  const heading = calendarGraph
+    .closest('.js-yearly-contributions')
+    .querySelector('#js-contribution-activity-description')
+  const summary =
+    heading?.textContent.trim().replace(/\s+/g, ' ') ||
+    `${countTotal} contribution${yearTotal === 1 ? '' : 's'}`
+  renderStats(wrapper, summary)
+  chart = mountChart(wrapper, calendarGraph, days, maxCount, summary)
+  chart.setMetric('week', (day) => day.week === days.at(-1).week)
+  chart.setMetric('best', (day) => day.date === bestDay)
+  linkStreaks(stats)
 
   extendStreakDataAndUpdate()
 }
 
-;(async () => {
+;(() => {
+  let observer
+  const clearChart = () => {
+    cancelHistoryRequest()
+    chart?.destroy()
+    chart = null
+    calendarGraph = null
+    document.querySelector('.ic-contributions-wrapper')?.remove()
+  }
+
   const initIfReady = () => {
     if (
-      document.querySelector('.js-calendar-graph') &&
-      !document.querySelector('.ic-contributions-wrapper')
-    ) {
-      generateIsometricChart()
-    }
+      calendarGraph?.isConnected &&
+      document.querySelector('.ic-contributions-wrapper')
+    )
+      return
+    if (chart) clearChart()
+    const graph = document.querySelector(
+      '.js-yearly-contributions .js-calendar-graph'
+    )
+    if (
+      !graph?.querySelector(
+        '.js-calendar-graph-table tbody td.ContributionCalendar-day[data-date]'
+      )
+    )
+      return
+    calendarGraph = graph
+    generateIsometricChart()
   }
-
-  let observer = null
 
   const setupObserver = () => {
-    cancelHistoryRequest()
-    if (!document.querySelector('.vcard-names-container')) {
-      return
-    }
-
-    document.querySelector('.ic-contributions-wrapper')?.remove()
-    document.querySelector('.ic-toggle-option')?.parentElement?.remove()
-
-    initIfReady()
-
     observer?.disconnect()
-    const target = document.querySelector('main') || document.body
-    observer = new MutationObserver(() => initIfReady())
-    observer.observe(target, { childList: true, subtree: true })
+    clearChart()
+    if (!document.querySelector('.vcard-names-container')) return
+    initIfReady()
+    observer = new MutationObserver(initIfReady)
+    observer.observe(document.querySelector('main') || document.body, {
+      childList: true,
+      subtree: true
+    })
   }
 
-  await getSettings()
-
+  const refresh = () => chart?.refresh()
   globalThis
     .matchMedia('(prefers-color-scheme: dark)')
-    .addEventListener('change', () => {
-      if (document.querySelector('.ic-contributions-wrapper')) {
-        refreshColors()
-        renderIsometricChart()
-      }
-    })
-
+    .addEventListener('change', refresh)
+  new MutationObserver(refresh).observe(document.documentElement, {
+    attributeFilter: ['data-color-mode', 'data-dark-theme', 'data-light-theme']
+  })
   setupObserver()
   document.addEventListener('turbo:load', setupObserver)
   document.addEventListener('visibilitychange', () => {
-    if (
-      document.visibilityState === 'visible' &&
-      document.querySelector('.ic-contributions-wrapper')
-    ) {
-      renderIsometricChart()
-    }
+    if (document.visibilityState === 'visible') refresh()
   })
 })()

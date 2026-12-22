@@ -4,12 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Isometric Contributions is a browser extension (Chrome/Brave, Firefox, Edge) that renders GitHub contribution graphs as isometric 3D pixel art using obelisk.js. Users can toggle between the standard 2D view and the isometric 3D view.
+Isometric Contributions is a browser extension (Chrome/Brave, Firefox, Edge) that renders GitHub contribution graphs as isometric 3D pixel art using Canvas 2D. The 3D chart appears above GitHub’s original calendar.
 
 ## Commands
 
 - `npm run build` - Build the extension with Parcel
-- `npm run start` - Watch mode for development (serves from localhost)
+- `npm run dev` - Live GitHub preview in Chrome for Testing. Leave it running during edits so the extension and profile tab reload after successful builds.
+- `npm run start` - Parcel watch only
 - `npm test` - Run XO linter
 
 ## Code Style
@@ -28,11 +29,12 @@ The extension is a content script that runs on `github.com/*` pages:
 - Uses MutationObserver to detect when contribution graph loads
 - Scrapes contribution data from `.js-calendar-graph-table` DOM elements
 - Calculates stats (total, streaks, best day, averages)
-- Renders isometric cubes using obelisk.js onto a canvas
-- Persists user view preference (2D/3D toggle) via `chrome.storage.local`
+- Mounts the interactive chart and handles profile navigation
 
-**src/iso.css** - Toggles visibility between 2D graph and 3D canvas based on `.ic-squares`/`.ic-cubes` classes
+**src/iso.css** - Styles the chart, stats and linked calendar highlight
 
-**src/obelisk.min.js** - Vendored isometric rendering library
+**src/chart.js** - Chart controls, theme colors and linked calendar selection
+
+**src/renderer.js** - Canvas 2D bar rendering and pointer hit testing
 
 **src/manifest.json** - Manifest v3 extension configuration

@@ -50,7 +50,8 @@ export const datesDayDifference = (date1, date2) => {
  * @param {Date} d2 - Second date
  * @returns {boolean} True if both dates are the same day
  */
-export const sameDay = (d1, d2) => d1.toDateString() === d2.toDateString()
+export const sameDay = (d1, d2) =>
+  d1.toISOString().slice(0, 10) === d2.toISOString().slice(0, 10)
 
 /**
  * Parse contribution count from GitHub tooltip text.
@@ -63,14 +64,14 @@ export const sameDay = (d1, d2) => d1.toDateString() === d2.toDateString()
  * @returns {number} The contribution count (0 if no match or "No contributions")
  */
 export const getContributionCount = (text) => {
-  const contributionMatches = text.match(/(\d+|No)\+? contributions? on/)
+  const contributionMatches = text.match(/([\d,]+|No)\+? contributions? on/)
   if (!contributionMatches) {
     return 0
   }
 
   return contributionMatches[1] === 'No'
     ? 0
-    : Number.parseInt(contributionMatches[1], 10)
+    : Number(contributionMatches[1].replaceAll(',', ''))
 }
 
 /**
@@ -174,17 +175,6 @@ export const calculateStreaks = (days) => {
 // =============================================================================
 
 /**
- * Apply view type classes to a container element.
- * @param {Element} element - The container element
- * @param {string} type - View type ('squares', 'cubes', or 'both')
- */
-export const applyViewType = (element, type) => {
-  element.classList.toggle('ic-squares', type === 'squares')
-  element.classList.toggle('ic-cubes', type === 'cubes')
-  element.classList.toggle('ic-both', type === 'both')
-}
-
-/**
  * Get the fill color of an element as a hex string.
  * @param {Element} element - The DOM element
  * @param {Function} getComputedStyleFn - The getComputedStyle function (for testing)
@@ -201,7 +191,7 @@ export const getElementColor = (
  * Parse contribution data from GitHub calendar DOM elements.
  * @param {NodeList|Array} dayElements - The calendar day TD elements
  * @param {NodeList|Array} tooltipElements - The tooltip elements
- * @param {Function} getColorFn - Function to get color from element
+ * @param {Function} [getColorFn] - Optional eager color lookup
  * @returns {Array<{date: Date, week: string, color: string, count: number}>}
  */
 export const parseCalendarGraph = (
@@ -209,22 +199,21 @@ export const parseCalendarGraph = (
   tooltipElements,
   getColorFn
 ) => {
-  const dayNodes = [...dayElements].map((d) => ({
-    date: new Date(d.dataset.date),
-    week: d.dataset.ix,
-    color: getColorFn(d),
-    tid: d.getAttribute('aria-labelledby')
-  }))
-
-  const tooltipNodes = [...tooltipElements].map((t) => ({
-    tid: t.id,
-    count: getContributionCount(t.textContent)
-  }))
-
-  const data = dayNodes.map((d) => ({
-    ...d,
-    ...tooltipNodes.find((t) => t.tid === d.tid)
-  }))
+  const tooltips = new Map(
+    [...tooltipElements].map((t) => [t.id, t.textContent])
+  )
+  const data = [...dayElements].map((d) => {
+    const tid = d.getAttribute('aria-labelledby')
+    const text =
+      tooltips.get(tid) || d.querySelector('.sr-only')?.textContent || ''
+    return {
+      date: new Date(d.dataset.date),
+      week: d.dataset.ix,
+      color: getColorFn?.(d),
+      tid,
+      count: getContributionCount(text)
+    }
+  })
 
   return data.sort((a, b) => a.date.getTime() - b.date.getTime())
 }
@@ -275,130 +264,63 @@ export const parseContributionsHtml = (html) => {
 }
 
 // =============================================================================
-// Settings functions
-// =============================================================================
-
-/**
- * Load a setting from storage.
- * @param {Object} storage - Storage object with get method (chrome.storage.local or localStorage-like)
- * @param {string} key - Setting key
- * @param {*} defaultValue - Default value if not found
- * @returns {Promise<*>} The setting value
- */
-export const loadSetting = (storage, key, defaultValue) => {
-  return new Promise((resolve) => {
-    if (storage && typeof storage.get === 'function') {
-      // Chrome storage API
-      storage.get([key], (result) => {
-        resolve(result[key] ?? defaultValue)
-      })
-    } else if (storage) {
-      // LocalStorage-like API
-      resolve(storage[key] ?? defaultValue)
-    } else {
-      resolve(defaultValue)
-    }
-  })
-}
-
-/**
- * Save a setting to storage.
- * @param {Object} storage - Storage object (chrome.storage.local or localStorage-like)
- * @param {string} key - Setting key
- * @param {*} value - Value to save
- */
-export const saveSetting = (storage, key, value) => {
-  if (storage && typeof storage.set === 'function') {
-    // Chrome storage API
-    storage.set({ [key]: value })
-  } else if (storage) {
-    // LocalStorage-like API
-    storage[key] = value
-  }
-}
-
-// =============================================================================
 // Markup generation functions
 // =============================================================================
 
-/**
- * Generate the contributions stats markup.
- * @param {Object} stats - Stats object
- * @param {string} stats.countTotal - Formatted total count
- * @param {string} stats.datesTotal - Date range string
- * @param {string} stats.weekCountTotal - Formatted week count
- * @param {string} stats.weekDatesTotal - Week date range string
- * @param {number} stats.maxCount - Best day count
- * @param {string} stats.dateBest - Best day date string
- * @param {number} stats.averageCount - Average per day
- * @param {Object} options - Options
- * @param {boolean} options.showWeek - Whether to show week stats
- * @returns {string} HTML markup
- */
-export const generateContributionsMarkup = (stats, options = {}) => {
-  const {
-    countTotal,
-    datesTotal,
-    weekCountTotal,
-    weekDatesTotal,
-    maxCount,
-    dateBest,
-    averageCount
-  } = stats
-  const { showWeek = true } = options
-
-  let markup = `
-    <div class="position-absolute top-0 right-0 mt-3 mr-5">
-      <h5 class="mb-1">Contributions</h5>
-      <div class="d-flex flex-justify-between rounded-2 border px-1 px-md-2">
-        <div class="p-2">
-          <span class="d-block f2 text-bold color-fg-success lh-condensed">${countTotal}</span>
-          <span class="d-block text-small text-bold">Total</span>
-          <span class="d-none d-sm-block text-small color-fg-muted">${datesTotal}</span>
-        </div>
-    `
-
-  if (showWeek) {
-    markup += `
-      <div class="p-2 d-none d-xl-block">
-        <span class="d-block f2 text-bold color-fg-success lh-condensed">${weekCountTotal}</span>
-        <span class="d-block text-small text-bold">This week</span>
-        <span class="d-none d-sm-block text-small color-fg-muted">${weekDatesTotal}</span>
-      </div>
-    `
-  }
-
-  markup += `
-      <div class="p-2">
-        <span class="d-block f2 text-bold color-fg-success lh-condensed">${maxCount}</span>
-        <span class="d-block text-small text-bold">Best day</span>
-        <span class="d-none d-sm-block text-small color-fg-muted">${dateBest}</span>
-      </div>
+// Keep the icons and labels static. Insert all values as text.
+export function generateContributionsMarkup(stats, { showWeek = true } = {}) {
+  const section = document.createElement('section')
+  section.className = 'ic-totals'
+  section.innerHTML = `
+    <div class="ic-stat-heading">
+      <h3>
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
+          <path d="M8 1 14.25 4.5V11.5L8 15 1.75 11.5V4.5L8 1ZM2 4.65 8 8 14 4.65M8 8V15"/>
+        </svg>
+        Contributions
+      </h3>
+      <span class="color-fg-muted"></span>
     </div>
-    <p class="mt-1 text-right text-small">
-      Average: <span class="text-bold color-fg-success">${averageCount}</span> <span class="color-fg-muted">/ day</span>
-      </p>
-    </div>
+    <dl>
+      <div>
+        <dt>Total</dt>
+        <dd class="ic-value" id="ic-total-count"></dd>
+        <dd><span class="sr-only">Average </span></dd>
+      </div>
+      <div data-ic-metric="week">
+        <dt>This week</dt>
+        <dd class="ic-value"></dd>
+        <dd></dd>
+      </div>
+      <div data-ic-metric="best">
+        <dt>Best day</dt>
+        <dd class="ic-value"></dd>
+        <dd id="ic-best-date"></dd>
+      </div>
+    </dl>
   `
-
-  return markup
+  section.querySelector('.color-fg-muted').textContent = stats.datesTotal
+  const total = section.querySelector('#ic-total-count')
+  total.textContent = stats.countTotal
+  total.nextElementSibling.append(`${stats.averageCount} per day`)
+  const week = section.querySelector('[data-ic-metric="week"]')
+  if (showWeek) {
+    week.querySelector('.ic-value').textContent = stats.weekCountTotal
+    week.lastElementChild.textContent = stats.weekDatesTotal
+  } else week.remove()
+  const best = section.querySelector('#ic-best-date')
+  best.textContent = stats.dateBest
+  best.previousElementSibling.textContent = stats.maxCount
+  return section
 }
 
-/**
- * Generate the streaks stats markup.
- * @param {Object} stats - Stats object
- * @param {number} stats.streakLongest - Longest streak days
- * @param {string} stats.datesLongest - Longest streak date range
- * @param {number} stats.streakCurrent - Current streak days
- * @param {string} stats.datesCurrent - Current streak date range
- * @param {Object} options - Options
- * @param {boolean} options.showCurrent - Whether to show current streak
- * @param {boolean} options.loading - Whether both streaks are loading
- * @param {boolean} options.loadingLongest - Whether longest streak is loading
- * @param {boolean} options.loadingCurrent - Whether current streak is loading
- * @returns {string} HTML markup
- */
-export const generateStreaksMarkup = (stats, options = {}) => {
+export function setStreakValue(element, count) {
+  const unit = document.createElement('span')
+  unit.textContent = count === 1 ? 'day' : 'days'
+  element.replaceChildren(`${count} `, unit)
+}
+
+export function generateStreaksMarkup(stats, options = {}) {
   const { streakLongest, datesLongest, streakCurrent, datesCurrent } = stats
   const {
     showCurrent = true,
@@ -406,33 +328,39 @@ export const generateStreaksMarkup = (stats, options = {}) => {
     loadingLongest = loading,
     loadingCurrent = loading
   } = options
-  const longestValue = loadingLongest ? '...' : streakLongest
-  const longestDates = loadingLongest ? 'Loading...' : datesLongest
-  const currentValue = loadingCurrent ? '...' : streakCurrent
-  const currentDates = loadingCurrent ? 'Loading...' : datesCurrent
-
-  let markup = `
-    <div class="position-absolute bottom-0 left-0 ml-5 mb-6">
-      <h5 class="mb-1">Streaks</h5>
-      <div class="d-flex flex-justify-between rounded-2 border px-1 px-md-2">
-        <div class="p-2">
-          <span id="ic-streak-longest-count" class="d-block f2 text-bold color-fg-success lh-condensed">${longestValue} <span class="f4">days</span></span>
-          <span class="d-block text-small text-bold">Longest</span>
-          <span id="ic-streak-longest-dates" class="d-none d-sm-block text-small color-fg-muted">${longestDates}</span>
-        </div>
-    `
-
-  if (showCurrent) {
-    markup += `
-          <div class="p-2">
-            <span id="ic-streak-current-count" class="d-block f2 text-bold color-fg-success lh-condensed">${currentValue} <span class="f4">days</span></span>
-            <span class="d-block text-small text-bold">Current</span>
-            <span id="ic-streak-current-dates" class="d-none d-sm-block text-small color-fg-muted">${currentDates}</span>
-          </div>
-        </div>
-      </div>
-    `
+  const section = document.createElement('section')
+  section.className = 'ic-streaks'
+  section.innerHTML = `
+    <div class="ic-stat-heading">
+      <h3>
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
+          <path d="M8 15a5.5 5.5 0 0 1-5.5-5.5c0-1.4.5-2.6 1.4-3.8.1 1.5.8 2.4 1.7 2.9C5 5.5 8.6 4 8 1c3 1.9 5.5 5.1 5.5 8.5A5.5 5.5 0 0 1 8 15Z"/>
+          <path d="M6 13c0-1.2 1.3-2 2.2-3.5C9.4 10.7 10 12 10 13a2 2 0 1 1-4 0Z"/>
+        </svg>
+        Streaks
+      </h3>
+    </div>
+    <dl></dl>
+  `
+  const list = section.querySelector('dl')
+  function streak(key, label, count, dates, pending) {
+    const item = document.createElement('div')
+    item.dataset.icMetric = key
+    const title = document.createElement('dt')
+    title.textContent = label
+    const value = document.createElement('dd')
+    value.className = 'ic-value'
+    value.id = `ic-streak-${key}-count`
+    if (pending) value.textContent = '…'
+    else setStreakValue(value, count)
+    const range = document.createElement('dd')
+    range.id = `ic-streak-${key}-dates`
+    range.textContent = pending ? 'Loading…' : dates
+    item.append(title, value, range)
+    list.append(item)
   }
-
-  return markup
+  streak('longest', 'Longest', streakLongest, datesLongest, loadingLongest)
+  if (showCurrent)
+    streak('current', 'Current', streakCurrent, datesCurrent, loadingCurrent)
+  return section
 }

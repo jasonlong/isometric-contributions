@@ -3,9 +3,15 @@
 ![Node.js CI](https://github.com/jasonlong/isometric-contributions/workflows/Node.js%20CI/badge.svg)
 [![Biome code style](https://img.shields.io/badge/code_style-Biome-60a5fa.svg)](https://biomejs.dev)
 
-This is a browser extension for Chrome/Brave and Firefox that lets you toggle between your regular GitHub contribution chart and an isometric pixel art version. It uses [obelisk.js](https://github.com/nosir/obelisk.js) for the isometric graphics.
+See an interactive isometric pixel chart above GitHub’s contribution calendar. The chart uses a small Canvas 2D renderer and GitHub’s theme colors.
 
-Besides being sort of neat looking, this view is interesting in that it highlights the differences between the number of contributions with more granularity. This isn't meant to completely replace the standard 2D graph though, because in most ways it is actually less useful. For example, there are no axis labels, shorter bars can be hidden behind taller ones, you can't hover over a bar to see the day and count, etc.
+- Hover over a bar to see its date and contribution count. Bars in front of it fade to reveal the full height.
+- On a touchscreen, tap a bar to inspect it. Tap it again or tap outside the chart to clear the selection.
+- Drag sideways to rotate or down for a more overhead view. A quick flick glides briefly. **Reset** restores the original view.
+- Use **Flatten** to inspect days hidden behind taller bars.
+- Hovering over a calendar square reveals the corresponding bar.
+- Hover over This week, Best day, or either streak to highlight matching days in both graphs. You can also focus these stats with Tab.
+- With the chart focused, use ↑ and ↓ to move by day and ← and → to move by week. Hold Shift to flatten temporarily. Escape clears the selection.
 
 <img src="img/preview.png" width="1052" />
 
@@ -27,13 +33,17 @@ Besides being sort of neat looking, this view is interesting in that it highligh
 
 **_Note that I don't currently have any plans for adding new features to the extension. Please contact me before submitting a PR with new functionality._**
 
-If you want to hack on the extension, you'll need to install it manually. First clone or fork this repo. Then, on your Chrome Extensions page, make sure "Developer mode" is checked. You can then click the "Load unpacked extension..." button and browse to the `src` directory of this repo.
+Run `npm ci` and then `npm run dev` to open a GitHub profile in Chrome for Testing. Look for **IC dev** and the last reload time in the tab title. Each successful rebuild updates the extension and refreshes that profile tab. Press Ctrl+C to stop the watcher.
+
+For a manual install, run `npm run build:chrome`. On the Chrome Extensions page, enable Developer mode, choose **Load unpacked**, and select the `dist` directory.
 
 <img src="img/dev-mode.png" width="981" />
 
-To hack on the extension, you'll first need to make sure you've installed it in Developer mode (see above). Once you've made changes to the extension, go back to the Extensions page and click the Reload link under the extension entry.
+After editing the source, rebuild and click Reload on the Extensions page. Refresh the GitHub profile to load the changes.
 
 <img src="img/reload-link.png" width="410" />
+
+Run `npm test` for local checks. Run `npm run test:e2e` to build the Chrome extension and check its permissions, rendering, linked highlights, keyboard navigation, drag, Flatten and Reset on live GitHub profiles. If a browser check fails, look for `error-screenshot.png` in the project root.
 
 ## Community Forks
 
