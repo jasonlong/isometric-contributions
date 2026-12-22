@@ -225,6 +225,7 @@ const run = async () => {
       },
       {
         url: 'https://github.com/jasonlong',
+        owner: true,
         expectedBestDay: 'has-activity',
         totalRange: { min: 1 }
       }
@@ -232,6 +233,24 @@ const run = async () => {
 
     for (const profile of profiles) {
       console.log(`Navigating to GitHub profile: ${profile.url}`)
+      if (profile.owner) {
+        // Simulate the owner-only menu before the content script mounts.
+        await page.evaluateOnNewDocument(() => {
+          const observer = new MutationObserver(() => {
+            const heading = document.querySelector(
+              '#js-contribution-activity-description'
+            )
+            if (!heading) return
+            observer.disconnect()
+            const settings = document.createElement('button')
+            settings.id = 'owner-settings'
+            settings.textContent = 'Contribution settings'
+            settings.style.float = 'right'
+            heading.before(settings)
+          })
+          observer.observe(document, { childList: true, subtree: true })
+        })
+      }
       await page.goto(profile.url, {
         waitUntil: 'networkidle2',
         timeout: 30_000
@@ -262,6 +281,28 @@ const run = async () => {
       })
       if (!matchesHeading) {
         throw new Error('Expected GitHub’s contribution heading in the toolbar')
+      }
+
+      if (profile.owner) {
+        const layout = await page.evaluate(() => {
+          const chart = document.querySelector('.ic-contributions-wrapper')
+          const count = chart
+            .querySelector('.ic-readout')
+            .getBoundingClientRect()
+          const menu = document
+            .querySelector('#owner-settings')
+            .getBoundingClientRect()
+          return {
+            fullWidth: chart.offsetWidth === chart.parentElement.clientWidth,
+            below: menu.top >= count.bottom,
+            aligned: menu.left === count.left
+          }
+        })
+        assert.ok(layout.fullWidth, 'Settings narrowed the chart')
+        assert.ok(
+          layout.below && layout.aligned,
+          'Expected settings below the count'
+        )
       }
 
       console.log('Checking canvas is rendered...')

@@ -30,6 +30,7 @@ const formatStreakDates = (start, end, streakLength) => {
 let days
 let chart
 let calendarGraph
+let restoreSettings
 let yearTotal = 0
 let weekTotal = 0
 let averageCount = 0
@@ -291,6 +292,14 @@ const generateIsometricChart = () => {
     `${countTotal} contribution${yearTotal === 1 ? '' : 's'}`
   renderStats(wrapper, summary)
   chart = mountChart(wrapper, calendarGraph, days, maxCount, summary)
+  // Keep GitHub's original owner menu and its event handlers.
+  const settings = heading?.previousElementSibling
+  if (settings && getComputedStyle(settings).float === 'right') {
+    const marker = document.createComment('Contribution settings')
+    settings.before(marker)
+    wrapper.querySelector('.ic-summary').append(settings)
+    restoreSettings = () => marker.replaceWith(settings)
+  }
   chart.setMetric('week', (day) => day.week === days.at(-1).week)
   chart.setMetric('best', (day) => day.date === bestDay)
   linkStreaks(stats)
@@ -302,6 +311,8 @@ const generateIsometricChart = () => {
   let observer
   const clearChart = () => {
     cancelHistoryRequest()
+    restoreSettings?.()
+    restoreSettings = null
     chart?.destroy()
     chart = null
     calendarGraph = null

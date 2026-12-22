@@ -1,5 +1,7 @@
 .ic-contributions-wrapper {
   --ic-accent: var(--fgColor-accent, var(--color-accent-fg, #0969da));
+  /* GitHub floats Contribution settings on the profile owner's page. */
+  clear: right;
   container-type: inline-size;
 }
 
@@ -33,6 +35,15 @@
   margin: 0;
   accent-color: var(--ic-accent);
   cursor: pointer;
+}
+.ic-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.ic-toolbar:has(.ic-summary > :nth-child(2)) {
+  align-items: flex-start;
 }
 .ic-readout {
   font-size: 14px;

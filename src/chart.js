@@ -26,8 +26,10 @@ function transition(from, to) {
 
 const controls = `
   <div class="ic-toolbar">
-    <div class="ic-readout" role="status" aria-atomic="true">
-      <strong></strong> <span class="color-fg-muted"></span>
+    <div class="ic-summary">
+      <div class="ic-readout" role="status" aria-atomic="true">
+        <strong></strong> <span class="color-fg-muted"></span>
+      </div>
     </div>
     <div class="ic-actions d-flex flex-items-center gap-2">
       <label class="btn btn-sm ic-toggle" title="Make smaller days easier to see when a few days have very high counts">
